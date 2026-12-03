@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>مرآه الحياه</title>
+<title>Life Mirror</title>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root { color-scheme: light; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
@@ -33,6 +33,9 @@
   button:active { transform: translateY(5px); box-shadow: none; }
   #check { width: 100%; margin-top: 18px; }
   .purple { background: #9f87ec; box-shadow: 0 5px 0 #7a60cc; } .purple:hover { background: #ae98f2; }
+
+  .item input.err { border-color: #e0507a; background: #fff0f4; animation: shakeIn .4s; }
+  @keyframes shakeIn { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
 
   /* ===== السحايب ===== */
   .cloud { --cloud: #fff; position: relative; display: none; margin: 52px 0 18px; padding: 26px 24px; border-radius: 64px; background: var(--cloud); filter: drop-shadow(0 10px 14px rgba(143,116,221,.25));
@@ -91,14 +94,14 @@
 <main>
   <div class="box">
     <div class="item"><div class="icon i2">💼</div>
-      <label for="work">Work hours<small>up to 10 is ideal</small></label>
-      <input type="number" id="work" min="0" max="24" step="0.5" placeholder="0"></div>
+      <label for="work">Work hours<small>cannot be 0 · up to 10 is ideal</small></label>
+      <input type="number" id="work" min="0" max="24" step="0.5" placeholder="?"></div>
     <div class="item"><div class="icon i1">😴</div>
-      <label for="sleep">Sleep hours<small>7 or more is ideal</small></label>
-      <input type="number" id="sleep" min="0" max="24" step="0.5" placeholder="0"></div>
+      <label for="sleep">Sleep hours<small>cannot be 0 · 7 or more is ideal</small></label>
+      <input type="number" id="sleep" min="0" max="24" step="0.5" placeholder="?"></div>
     <div class="item"><div class="icon i3">🎮</div>
       <label for="leisure">Fun time<small>2 or more is ideal</small></label>
-      <input type="number" id="leisure" min="0" max="24" step="0.5" placeholder="0"></div>
+      <input type="number" id="leisure" min="0" max="24" step="0.5" placeholder="?"></div>
 
     <div class="bar"><div id="b2" class="c2"></div><div id="b1" class="c1"></div><div id="b3" class="c3"></div></div>
     <div class="info"><span>Total: <b id="total">0</b> / 24 h</span><span>Left: <b id="left">24</b> h</span></div>
@@ -146,7 +149,7 @@
     $("total").textContent = r1(total);
     $("left").textContent = r1(Math.max(0, 24 - total));
   }
-  ["work", "sleep", "leisure"].forEach(function (id) { $(id).oninput = updateBar; });
+  ["work", "sleep", "leisure"].forEach(function (id) { $(id).oninput = function () { this.classList.remove("err"); if ((id == "work" || id == "sleep") && this.value.trim() !== "" && parseFloat(this.value) <= 0) this.classList.add("err"); updateBar(); }; });
 
   // show a cloud with a small delay (restarts the animation each time)
   function reveal(id, delay) {
@@ -157,16 +160,35 @@
   }
 
   $("check").onclick = function () {
+    // nobody can leave an empty field
+    var empty = [];
+    [["work", "Work hours"], ["sleep", "Sleep hours"], ["leisure", "Fun time"]].forEach(function (f) {
+      var box = $(f[0]);
+      box.classList.remove("err");
+      if (box.value.trim() === "") { empty.push(f[1]); void box.offsetWidth; box.classList.add("err"); }
+    });
+
     var work = get("work"), sleep = get("sleep"), leisure = get("leisure");
     var total = work + sleep + leisure;
     var emoji, type, valid = true;
 
     // same conditions as the Java program
-    if (isNaN(total) || work < 0 || sleep <= 0 || leisure < 0 || total > 24) {
+    if (empty.length > 0) {
+      valid = false; type = "bad"; emoji = "✋";
+      result = "Oops! Something is missing";
+      message = "Please fill in: " + empty.join(", ") + ".";
+      recom = "Every field is required. Only Fun time can be 0.";
+    }
+    else if (isNaN(total) || work <= 0 || sleep <= 0 || leisure < 0 || total > 24) {
       valid = false; type = "bad"; emoji = "😵";
       result = "Oops! Invalid Input";
-      message = total > 24 ? "Your hours add up to " + r1(total) + ", which is more than 24." : "Please enter valid numbers, and sleep must be more than 0.";
-      recom = "Fix the numbers and try again.";
+      message = total > 24 ? "Your hours add up to " + r1(total) + ", which is more than 24." :
+        work <= 0 && sleep <= 0 ? "Work hours and sleep hours cannot be zero." :
+        work <= 0 ? "Work hours cannot be zero." :
+        sleep <= 0 ? "Sleep hours cannot be zero." : "Please enter valid numbers.";
+      if (work <= 0) { void $("work").offsetWidth; $("work").classList.add("err"); }
+      if (sleep <= 0) { void $("sleep").offsetWidth; $("sleep").classList.add("err"); }
+      recom = "Work and sleep must always be more than 0.";
     }
     else if (work <= 10 && sleep >= 7 && leisure >= 2) {
       type = "good"; emoji = "🥳"; result = "Balanced";
@@ -272,7 +294,7 @@
 
   // Yes: clear everything and start again
   $("yes").onclick = function () {
-    ["work", "sleep", "leisure"].forEach(function (id) { $(id).value = ""; });
+    ["work", "sleep", "leisure"].forEach(function (id) { $(id).value = ""; $(id).classList.remove("err"); });
     updateBar();
     run++; clearDots();
     ["cloud1", "cloud2", "cloud3"].forEach(function (id) { $(id).style.display = "none"; });
